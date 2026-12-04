@@ -6,15 +6,17 @@
 #   - first-page footer: "Preprint, not peer reviewed" instead of elsarticle's "Preprint submitted to <journal>"
 #   - a note on the licences of the figures that show dataset images (they keep their source licences)
 #   - no separate highlights page (a journal requirement)
-# The supplement is built unchanged.
+# The supplement is built unchanged. PREPRINT_LICENCE (default "CC BY-NC-SA 4.0") names the licence chosen on the server;
+# OUT_NAME (default techarxiv) is the output folder, e.g.  PREPRINT_LICENCE="CC BY-NC 4.0" OUT_NAME=medrxiv bash paper/build_preprint.sh
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-OUT="$ROOT/outputs/techarxiv"
+OUT="$ROOT/outputs/${OUT_NAME:-techarxiv}"
+export PREPRINT_LICENCE="${PREPRINT_LICENCE:-CC BY-NC-SA 4.0}"
 BUILD=$(mktemp -d)
 trap 'rm -rf "$BUILD"' EXIT
 cp -R "$ROOT/paper/latex/." "$BUILD/"
 python3 - "$BUILD/main.tex" <<'EOF'
-import sys
+import os, sys
 p = sys.argv[1]
 s = open(p).read()
 footer = r"""\makeatletter
@@ -27,7 +29,7 @@ old = "\\journal{Computers in Biology and Medicine}\n"
 assert s.count(old) == 1
 s = s.replace(old, footer)
 note = r"""\section*{Licence of figures showing dataset images}
-This preprint is distributed under CC BY-NC-SA 4.0. Figures that show images derived from the datasets remain under the
+This preprint is distributed under """ + os.environ["PREPRINT_LICENCE"] + r""". Figures that show images derived from the datasets remain under the
 licences of their sources: renders of ToothFairy3 volumes (CC BY-SA 4.0), DENTEX panoramics (CC BY 4.0) and CONTACT
 crops (CC BY-NC 4.0).
 
@@ -46,6 +48,7 @@ cp "$BUILD/main.pdf" "$OUT/Tripathi_Dhakal_panoramic_anatomy_CBCT_preprint.pdf"
 cp "$BUILD/supplement.pdf" "$OUT/Tripathi_Dhakal_panoramic_anatomy_CBCT_supplement.pdf"
 echo "→ $OUT"
 
+[ "${OUT_NAME:-techarxiv}" = techarxiv ] || exit 0   # the arXiv package carries the default licence text
 ARX="$ROOT/outputs/arxiv"
 rm -rf "$ARX" && mkdir -p "$ARX/src/figures" "$ARX/src/anc"
 { echo '\pdfoutput=1'; cat "$BUILD/main.tex"; } > "$ARX/src/main.tex"   # arXiv: pdfLaTeX (not for XeTeX builds)
