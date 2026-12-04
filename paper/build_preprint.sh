@@ -1,5 +1,7 @@
 #!/bin/bash
-# TechRxiv preprint build → outputs/techarxiv/ (git-ignored). Run from the repository root:  bash paper/build_techarxiv.sh
+# Preprint builds (git-ignored outputs). Run from the repository root:  bash paper/build_preprint.sh
+#   outputs/techarxiv/  preprint and supplement PDFs
+#   outputs/arxiv/      arxiv_source.tar.gz: main.tex (+ \pdfoutput=1), main.bbl, figures/, anc/supplement.pdf
 # Builds from the journal source in paper/latex without changing it. The preprint copy differs only in:
 #   - first-page footer: "Preprint, not peer reviewed" instead of elsarticle's "Preprint submitted to <journal>"
 #   - a note on the licences of the figures that show dataset images (they keep their source licences)
@@ -38,8 +40,17 @@ assert s.count(anchor) == 1
 s = s.replace(anchor, note + anchor)
 open(p, "w").write(s)
 EOF
-(cd "$BUILD" && tectonic main.tex && tectonic supplement.tex) 2>&1 | grep -iE 'error|undefined' || true
+(cd "$BUILD" && tectonic --keep-intermediates main.tex && tectonic supplement.tex) 2>&1 | grep -iE 'error|undefined' || true
 mkdir -p "$OUT"
 cp "$BUILD/main.pdf" "$OUT/Tripathi_Dhakal_panoramic_anatomy_CBCT_preprint.pdf"
 cp "$BUILD/supplement.pdf" "$OUT/Tripathi_Dhakal_panoramic_anatomy_CBCT_supplement.pdf"
 echo "→ $OUT"
+
+ARX="$ROOT/outputs/arxiv"
+rm -rf "$ARX" && mkdir -p "$ARX/src/figures" "$ARX/src/anc"
+{ echo '\pdfoutput=1'; cat "$BUILD/main.tex"; } > "$ARX/src/main.tex"   # arXiv: pdfLaTeX (not for XeTeX builds)
+cp "$BUILD/main.bbl" "$ARX/src/"
+cp "$BUILD"/figures/* "$ARX/src/figures/"
+cp "$BUILD/supplement.pdf" "$ARX/src/anc/supplement.pdf"
+(cd "$ARX/src" && COPYFILE_DISABLE=1 tar -czf ../arxiv_source.tar.gz main.tex main.bbl figures anc)
+echo "→ $ARX/arxiv_source.tar.gz"
